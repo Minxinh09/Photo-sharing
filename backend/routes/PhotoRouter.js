@@ -2,6 +2,23 @@ const express = require("express");
 const Photo = require("../db/photoModel");
 const User = require("../db/userModel");
 const router = express.Router();
+const multer = require("multer");
+const path = require("path");
+const { request } = require("http");
+
+const storage = multer.diskStorage({
+  destination: (request, file, cb) => {
+    cb(null, path.join(__dirname, "../images")); // Lưu vào thư mục images/ của backend
+  },
+  filename: (request, file, cb) => {
+    // Ghép thời gian hiện tại + số ngẫu nhiên + đuôi file gốc (.jpg, .png...)
+    const uniqueName =
+      Date.now() + "-" + Math.round(Math.random() * 1e9) + path.extname(file.originalname);
+    cb(null, uniqueName);
+  },
+});
+
+const upload = multer({ storage });
 
 router.get(["/photosOfUser/:id","/:id"], async (request, response) => {
     try{
@@ -33,7 +50,46 @@ router.get(["/photosOfUser/:id","/:id"], async (request, response) => {
     }
     
 });
+router.post("/new",upload.single("uploadedphoto"),async(request,response)=>{
+    if (!request.file){
+        return response.status(400).send("Vui lòng chọn file ảnh để tải lên")
 
+    }
+    try{
+        const newPhoto=await Photo.create({
+            file_name:request.file.filename,
+            date_time:new Date(),
+            user_id: request.user._id,
+            comments:[],
+        });
+    return response.status(200).json(newPhoto);
+    } catch (err){
+        return response.status(500).send("Lỗi server khi lưu ảnh");
+    }
+})
+router.post(["/commentsOfPhoto/:photo_id","/:photo_id"],async(request,response)=>{
+    const {comment}=request.body;
+    if (!comment||!comment.trim()){
+        return response.status(400).send("Bình luận không được để trống");
+    }
+    try{
+        const photo=await Photo.findById(request.params.photo_id);
+        if (!photo){
+            return response.status(400).send("Không tìm thấy ảnh");
+        }
+    
+    const newComment={
+        comment:comment.trim(),
+        date_time:new Date(),
+        user_id:request.user._id,
+    };
+    photo.comments.push(newComment);
+    await photo.save();
+    return response.status(200).json(newComment);
+} catch (err){
+    return response.status(400).send("ID không hợp lệ");
+}
+});
 
 
 module.exports = router;

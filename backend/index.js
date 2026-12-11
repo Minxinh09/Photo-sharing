@@ -4,21 +4,26 @@ const cors = require("cors");
 const dbConnect = require("./db/dbConnect");
 const UserRouter = require("./routes/UserRouter");
 const PhotoRouter = require("./routes/PhotoRouter");
-
+const AdminRouter = require("./routes/AdminRouter");      
+const { verifyToken } = require("./middleware/auth");
 dbConnect();
 
 app.use(cors());
 app.use(express.json());
+app.use("/images", express.static("images"));
+app.use("/admin", AdminRouter);
+
 app.use("/api/user", UserRouter);
-app.use("/api/photo", PhotoRouter);
-
+app.use("/api/photo", verifyToken, PhotoRouter);
 app.use("/user", UserRouter);
-app.use("/photosOfUser", PhotoRouter);
-
+app.use("/photosOfUser", verifyToken, PhotoRouter);
+app.use("/commentsOfPhoto", verifyToken, PhotoRouter);
+app.use("/photos",verifyToken,PhotoRouter);
 app.get("/", (request, response) => {
   response.send({ message: "Hello from photo-sharing app API!" });
 });
 
-app.listen(8081, () => {
+const PORT = process.env.PORT || 8081;
+app.listen(PORT, () => {
   console.log("server listening on port 8081");
 });
