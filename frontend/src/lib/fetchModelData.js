@@ -1,4 +1,4 @@
-export const BASE_URL = "http://localhost:8081";
+export const BASE_URL = "https://photo-sharing-backend-l8ki.onrender.com";
 // Khi nào đẩy lên GitHub/StackBlitz thì đổi dòng trên thành link Render:
 // const BASE_URL = "https://photo-sharing-backend-l8ki.onrender.com";
 
