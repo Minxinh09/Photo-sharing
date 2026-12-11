@@ -1,29 +1,56 @@
 import React, { useState, useEffect } from "react";
-import { Card, CardContent, CardMedia, Typography, Divider } from "@mui/material";
+import { Card, CardContent, CardMedia, Typography, Divider, TextField, Button, Box, Alert } from "@mui/material";
 
 import "./styles.css";
 import {useParams} from "react-router-dom";
-import fetchModel from "../../lib/fetchModelData"; 
+import fetchModel, {BASE_URL, postData } from "../../lib/fetchModelData"; 
 import { Link } from "react-router-dom";
+import { useCallback } from "react";
 /**
  * Define UserPhotos, a React component of Project 4.
  */
-function UserPhotos () {
+function UserPhotos ({ photoRefreshKey }) {
     const { userId } = useParams();
     const [photos, setPhotos] = useState([]);
-    useEffect(() => {
-    // Gọi API lấy danh sách ảnh của user từ MongoDB
+    const [commentTexts, setCommentTexts] = useState({});
+  const [errorMessage, setErrorMessage] = useState("");
+  const loadPhotos = useCallback(() =>{
     fetchModel(`/photosOfUser/${userId}`)
-      .then((data) => {
-        setPhotos(data);
-      })
-      .catch((err) => {
-        console.error("Lỗi khi tải ảnh của user:", err);
-      });
-  }, [userId]);
+    .then((data)=>{
+      setPhotos(data);
+    })
+    .catch((err)=>{
+      console.error("Lỗi khi tải ảnh")
+    })
+  },[userId])  
+  useEffect(() => {
+  loadPhotos();
+}, [loadPhotos, photoRefreshKey]);
+  const handleAddComment=async(photoId)=>{
+    setErrorMessage("");
+  const text = commentTexts[photoId] || "";
+     if (!text.trim()) {
+      setErrorMessage("Vui lòng nhập nội dung bình luận!");
+      return;
+    }
+
+    try {
+      await postData(`/commentsOfPhoto/${photoId}`, { comment: text });
+      // Xóa chữ trong ô nhập của riêng ảnh đó
+      setCommentTexts((prev) => ({ ...prev, [photoId]: "" }));
+      // Tải lại danh sách ảnh để bình luận mới hiện ngay lập tức
+      loadPhotos();
+    } catch (err) {
+      setErrorMessage(err.message || "Không thể gửi bình luận");
+    }
+  }
     return (
       <div>
-      
+  {errorMessage && (
+    <Alert severity="error" sx={{ mb: 2 }}>
+      {errorMessage}
+    </Alert>
+  )}
       {photos.length === 0 ? (
         <Typography>Người dùng này chưa có ảnh nào</Typography>
       ) : (
@@ -32,7 +59,7 @@ function UserPhotos () {
             
             <CardMedia
               component="img"
-              image={`/images/${photo.file_name}`}
+              image={`${BASE_URL}/images/${photo.file_name}`}
               alt="User photo"
             />
             <CardContent>
@@ -66,6 +93,26 @@ function UserPhotos () {
                   Chưa có bình luận nào.
                 </Typography>
               )}
+            <Box sx={{ display: "flex", gap: 1, mt: 2 }}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Viết bình luận..."
+                  value={commentTexts[photo._id] || ""}
+                  onChange={(e) =>
+                    setCommentTexts((prev) => ({
+                      ...prev,
+                      [photo._id]: e.target.value,
+                    }))
+                  }
+                />
+                <Button
+                  variant="contained"
+                  onClick={() => handleAddComment(photo._id)}
+                >
+                  Gửi
+                </Button>
+              </Box>
             </CardContent>
           </Card>
         ))
